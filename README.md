@@ -516,6 +516,7 @@ malformed value, `78` for a value this image cannot enforce):
 | `PRINTER_APP_SERVER_OPTIONS` | `-o server-options=…` | Comma-separated PAPPL server options from the allow-list: `no-web-interface`. |
 | `PRINTER_APP_AUTH_SERVICE` | `-o auth-service=…` | A PAM service name; refused (exit `78`) while the base builds PAPPL without PAM. |
 | `PRINTER_APP_ADMIN_GROUP` | `-o admin-group=…` | A group from the image's `/etc/group`; requires `PRINTER_APP_AUTH_SERVICE`. |
+| `PRINTER_APP_LISTEN_HOSTNAME` | `-o listen-hostname=localhost` | Only `localhost`: binds the listener to loopback for host-network runs, limiting IPP and web access to the host; any other non-empty value exits `64`. Unset leaves the listener unrestricted. |
 
 `PRINTER_APP_SERVER_OPTIONS=no-web-interface` turns the web interface off
 entirely: every web page, including the per-printer configuration,
@@ -548,8 +549,10 @@ boundary.
 Setting an unlisted server option such as `no-tls`, `none` or `web-remote`, a
 name with characters outside `[A-Za-z0-9_.-]`, a group PAPPL cannot resolve (it
 would otherwise skip the group check and admit every authenticated user), or a
-group without an auth service is rejected. `tests/entrypoint-validation.sh`
-covers those rejections on the host (pull requests run it via `just validate`);
+group without an auth service is rejected, as is a `PRINTER_APP_LISTEN_HOSTNAME`
+other than `localhost`. `tests/entrypoint-validation.sh` covers those
+rejections and the `listen-hostname` forwarding on the host (pull requests run
+it via `just validate`);
 `tests/appliance.sh` verifies the `no-web-interface` behaviour and the
 loopback-only administration against the built image.
 

@@ -45,6 +45,17 @@ if [[ -n "${PRINTER_APP_SERVER_OPTIONS:-}" ]]; then
   done
 fi
 
+# PRINTER_APP_LISTEN_HOSTNAME=localhost binds the listener to the loopback
+# address, so on host networking IPP and the web interface answer only this
+# host. Only `localhost` is accepted: any other value would either be the
+# default (listen everywhere) or a host name PAPPL might resolve to a network
+# address, and an empty or unset value keeps the default listener. This mirrors
+# the shared printing-base startup library's handling of the same variable.
+if [[ -n "${PRINTER_APP_LISTEN_HOSTNAME:-}" ]]; then
+  [[ "$PRINTER_APP_LISTEN_HOSTNAME" == localhost ]] \
+    || usage_error "PRINTER_APP_LISTEN_HOSTNAME supports only 'localhost'"
+fi
+
 # Syntax first (exit 64), then what this image can honour (exit 78), so a
 # malformed value is diagnosed the same way on any host.
 if [[ -n "${PRINTER_APP_AUTH_SERVICE:-}" ]]; then
@@ -163,6 +174,9 @@ args=(-o "log-file=$state_dir/gutenprint-printer-app.log")
 args+=(-o "server-port=${PORT:-18050}")
 if ((${#server_options[@]} > 0)); then
   args+=(-o "server-options=$(IFS=,; printf '%s' "${server_options[*]}")")
+fi
+if [[ -n "${PRINTER_APP_LISTEN_HOSTNAME:-}" ]]; then
+  args+=(-o "listen-hostname=localhost")
 fi
 if [[ -n "${PRINTER_APP_AUTH_SERVICE:-}" ]]; then
   args+=(-o "auth-service=$PRINTER_APP_AUTH_SERVICE")
