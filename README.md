@@ -553,8 +553,9 @@ group without an auth service is rejected, as is a `PRINTER_APP_LISTEN_HOSTNAME`
 other than `localhost`. `tests/entrypoint-validation.sh` covers those
 rejections and the `listen-hostname` forwarding on the host (pull requests run
 it via `just validate`);
-`tests/appliance.sh` verifies the `no-web-interface` behaviour and the
-loopback-only administration against the built image.
+`tests/appliance.sh` verifies the `no-web-interface` behaviour, the
+loopback-only administration and the `PRINTER_APP_LISTEN_HOSTNAME=localhost`
+listener against the built image.
 
 Keep USB absent for LAN-only instances. For a USB printer, pass only the
 assigned device node to the rootless Podman command, for example
