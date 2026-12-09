@@ -9,22 +9,25 @@ symlink_name=gutenprint-printer-app-symlink-state
 ephemeral_name=gutenprint-printer-app-no-volume
 no_web_name=gutenprint-printer-app-no-web-interface
 rejected_name=gutenprint-printer-app-rejected-setting
+listen_name=gutenprint-printer-app-listen-localhost
 port="${PORT:-18050}"
 no_web_port="$((port + 2))"
 no_web_sink_port="$((no_web_port + 1000))"
+listen_port="$((port + 3))"
 no_web_output="$(mktemp)"
 no_web_sink_pid=""
 state_dir="$(mktemp -d)"
 symlink_dir="$(mktemp -d)"
 no_web_state_dir="$(mktemp -d)"
+listen_state_dir="$(mktemp -d)"
 
 cleanup() {
-  podman rm -f "$name" "$failure_name" "$invalid_name" "$symlink_name" "$ephemeral_name" "$no_web_name" "$rejected_name" >/dev/null 2>&1 || true
+  podman rm -f "$name" "$failure_name" "$invalid_name" "$symlink_name" "$ephemeral_name" "$no_web_name" "$rejected_name" "$listen_name" >/dev/null 2>&1 || true
   if [[ -n "$no_web_sink_pid" ]]; then
     kill "$no_web_sink_pid" >/dev/null 2>&1 || true
     wait "$no_web_sink_pid" 2>/dev/null || true
   fi
-  podman unshare rm -rf "$state_dir" "$symlink_dir" "$no_web_state_dir"
+  podman unshare rm -rf "$state_dir" "$symlink_dir" "$no_web_state_dir" "$listen_state_dir"
   rm -f "$no_web_output"
 }
 trap cleanup EXIT
@@ -287,6 +290,19 @@ if grep -q 'NOTICE: web administration pages answer only clients on this host' <
   printf 'FAIL: entrypoint warned about the web administration pages although they were disabled\n' >&2
   exit 1
 fi
+# Without PRINTER_APP_LISTEN_HOSTNAME the listener also answers on the host's
+# network address; this is the control for the restricted listener below.
+# curl reports 000 when it cannot connect.
+listen_check_address="$(host_source_address)"
+if [[ -z "$listen_check_address" || "$listen_check_address" == 127.* ]]; then
+  printf 'FAIL: no non-loopback IPv4 address to check the listener against (got %s)\n' "${listen_check_address:-nothing}" >&2
+  exit 1
+fi
+status="$(http_status http "$no_web_port" / "" "$listen_check_address")"
+if [[ -z "$status" || "$status" == 000* ]]; then
+  printf 'FAIL: unrestricted listener did not answer on %s:%s\n' "$listen_check_address" "$no_web_port" >&2
+  exit 1
+fi
 no_web_drivers="$(podman exec "$no_web_name" gutenprint-printer-app -u "$no_web_system_uri" drivers)"
 no_web_driver="$(python3 "$(dirname "${BASH_SOURCE[0]}")/expert-driver.py" "Epson Stylus Photo R1800" <<< "$no_web_drivers")" ||
   { printf 'FAIL: could not find expert Epson Stylus Photo R1800 driver\n' >&2; exit 1; }
@@ -327,6 +343,32 @@ assert b"\x1b(" in payload[:1024], payload[:64].hex()
 ' "$no_web_output"
 podman stop --time 15 "$no_web_name" >/dev/null
 
+# PRINTER_APP_LISTEN_HOSTNAME=localhost must bind the listener to loopback in
+# the built image: the host still reaches it on 127.0.0.1, but the host's
+# network address is refused. tests/entrypoint-validation.sh only checks the
+# argument the entrypoint passes; this checks that PAPPL honours it.
+chmod 0777 "$listen_state_dir"
+podman run -d \
+  --name "$listen_name" \
+  --network host \
+  -e PORT="$listen_port" \
+  -e PRINTER_APP_LISTEN_HOSTNAME=localhost \
+  -v "$listen_state_dir:/var/lib/gutenprint-printer-app:Z" \
+  "$image" >/dev/null
+if ! wait_for_http "$listen_port"; then
+  podman logs "$listen_name" >&2 || true
+  printf 'FAIL: listener did not answer on 127.0.0.1:%s with PRINTER_APP_LISTEN_HOSTNAME=localhost\n' "$listen_port" >&2
+  exit 1
+fi
+for scheme in http https; do
+  status="$(http_status "$scheme" "$listen_port" / "" "$listen_check_address")"
+  if [[ "$status" != 000* ]]; then
+    printf 'FAIL: %s://%s:%s/ returned %s with PRINTER_APP_LISTEN_HOSTNAME=localhost, expected no connection\n' "$scheme" "$listen_check_address" "$listen_port" "$status" >&2
+    exit 1
+  fi
+done
+podman stop --time 15 "$listen_name" >/dev/null
+
 # A private directory that is a symlink stops startup; its target is untouched.
 mkdir -m 0755 "$symlink_dir/outside"
 ln -s /var/lib/gutenprint-printer-app/outside "$symlink_dir/spool"
@@ -339,4 +381,4 @@ set -e
 [[ "$symlink_status" -eq 1 ]]
 grep -q 'spool must not be a symlink' <<< "$(podman logs "$symlink_name" 2>&1)"
 [[ "$(podman unshare stat -c %a "$symlink_dir/outside")" == 755 ]]
-printf 'OK: native nonroot Gutenprint payload, HTTPS, owner-only persistent state and supervised lifecycle\n'
+printf 'OK: native nonroot Gutenprint payload, HTTPS, owner-only persistent state, localhost-only listener and supervised lifecycle\n'
