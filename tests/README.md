@@ -96,6 +96,20 @@ that network address, the way a client on the network reaches the appliance;
 PAPPL answers `400` instead when a request claims `127.0.0.1` in `Host:` but
 arrives from another address, so a request with that shape is checked
 separately and must never be served. The non-loopback address is the one the
-host would use for outbound traffic; a host without one prints a `SKIP` line
-and the check is skipped. A PAPPL bump or a server option that opened the admin
-pages to the network would fail the check.
+host would use for outbound traffic; on a host without one this admin-pages
+check prints a `SKIP` line and returns, though `tests/appliance.sh` still fails
+later at the listener check below. A PAPPL bump or a server option that opened
+the admin pages to the network would fail the check.
+
+`tests/appliance.sh` also verifies `PRINTER_APP_LISTEN_HOSTNAME=localhost`
+against the built image (`tests/entrypoint-validation.sh` only checks that the
+entrypoint forwards `-o listen-hostname=localhost`, not that PAPPL honours it).
+First, as a control, it checks that the `PRINTER_APP_SERVER_OPTIONS=no-web-interface`
+container without `PRINTER_APP_LISTEN_HOSTNAME` answers on the host's
+non-loopback IPv4 address. It then starts a host-network container with
+`PRINTER_APP_LISTEN_HOSTNAME=localhost`, waits for it to answer on `127.0.0.1`,
+and requires that both HTTP and HTTPS requests to the host's non-loopback
+address get no connection (`curl` status `000`). Unlike the admin-pages check,
+a host without a non-loopback IPv4 address prints
+`FAIL: no non-loopback IPv4 address to check the listener against` and exits 1
+so the listener check cannot pass vacuously.
