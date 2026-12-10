@@ -8,7 +8,7 @@ sources:
 - kind: git_repo
   url: github:projectbluefin/fsdk-containers.git
   track: main
-  ref: f1ca533d61641ce2546004853a35a2b13c8709df
+  ref: d450581b3e2f85966b2647674f64bd2d662c3534
 
 # The producer generates this gitignored include before invoking bst, and
 # oci/printing-runtime-layer.bst lists it in variables: without expanding
