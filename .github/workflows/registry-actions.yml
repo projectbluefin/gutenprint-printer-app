@@ -305,14 +305,30 @@ jobs:
           DIGEST: ${{ steps.index.outputs.digest }}
         run: |
           set -euo pipefail
-          cosign sign --yes --recursive "${IMAGE}@${DIGEST}"
+          # The public Sigstore services (Fulcio, Rekor) return transient 5xx
+          # errors (#265). Signing the same digest again is safe, so retry a
+          # bounded number of times with a growing pause before failing.
+          sign_with_retry() {
+            local attempt
+            for attempt in 1 2 3 4; do
+              if cosign sign --yes "$@"; then
+                return 0
+              fi
+              if [[ "$attempt" -lt 4 ]]; then
+                echo "cosign sign failed (attempt ${attempt}/4); retrying in $((attempt * 15))s" >&2
+                sleep $((attempt * 15))
+              fi
+            done
+            return 1
+          }
+          sign_with_retry --recursive "${IMAGE}@${DIGEST}"
           sbom_digest="$(oras attach --format json --no-tty \
             --artifact-type application/vnd.spdx+json \
             --annotation org.opencontainers.image.title=gutenprint-printer-app-sbom \
             "${IMAGE}@${DIGEST}" \
             gutenprint-printer-app.spdx.json:application/spdx+json | jq -r .digest)"
           [[ "$sbom_digest" == sha256:* ]]
-          cosign sign --yes "${IMAGE}@${sbom_digest}"
+          sign_with_retry "${IMAGE}@${sbom_digest}"
           echo "sbom_digest=$sbom_digest" >> "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
