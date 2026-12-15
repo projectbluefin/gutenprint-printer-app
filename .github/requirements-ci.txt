@@ -105,6 +105,6 @@ PyYAML==6.0.4 \
     --hash=sha256:f1a4a85b419f5cb6470dd4be5f766bc59532f11b9c22c076b58a0348f05dca5f \
     --hash=sha256:f5c410f9e2ffc9286279a46f2e8c107edaf3b1123510af59c828a9c15b23c9db \
     --hash=sha256:f617e4e5c619fef5284335b24e3af3a77ce08dc5c389ff4b25033bb2749032b7
-virtualenv==21.18.0 \
-    --hash=sha256:7ec29cfa141b0da1bf394a36a43b6ddecd9e479a60ea133881d4ffd8306968a4 \
-    --hash=sha256:dad2b34e1d991b7dbff765a082fba8aa3e680ef061c2d34ef30520f71ccd333e
+virtualenv==21.18.1 \
+    --hash=sha256:a7bd065c3ac0c1d22f541065acfe4eb9ca047adac454d2585e8db0a77d4ce116 \
+    --hash=sha256:db604e21fd6dcdac97f0da4eb01b884f06d3845734cfbda90dbe2d59ad410cf7
