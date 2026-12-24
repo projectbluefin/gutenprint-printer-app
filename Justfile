@@ -15,6 +15,7 @@ bst *ARGS:
     # BST_FLAGS adds global bst options; CI sets it to
     # `--config /src/ci/buildstream.conf`.
     mkdir -p "${HOME}/.cache/buildstream"
+    "{{ justfile_directory() }}/scripts/stage-fsdk-version.sh"
     podman run --rm \
         --privileged \
         --device /dev/fuse \
@@ -27,6 +28,7 @@ bst *ARGS:
 
 validate:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
+    tests/stage-fsdk-version.sh
     tests/source-pins.sh
     tests/entrypoint-validation.sh
     tests/entrypoint-supervisor.sh
@@ -132,6 +134,7 @@ sbom:
     #!/usr/bin/env bash
     set -euo pipefail
     mkdir -p "${HOME}/.cache/buildstream"
+    "{{ justfile_directory() }}/scripts/stage-fsdk-version.sh"
     git_sha="$(git rev-parse HEAD)"
     podman run --rm \
         --privileged \

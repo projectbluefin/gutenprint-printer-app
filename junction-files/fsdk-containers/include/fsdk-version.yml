@@ -1,7 +1,0 @@
-# Placeholder for fsdk-containers' gitignored include/fsdk-version.yml.
-# oci/printing-runtime-layer.bst includes this file in variables:, so
-# BuildStream requires it to exist across the junction, but that element does
-# not expand %{fsdk-version}. The value is not part of the shared runtime
-# layer's cache key and does not need to track FSDK bumps unless
-# oci/printing-runtime-layer.bst starts referencing it.
-fsdk-version: "unused"

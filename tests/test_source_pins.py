@@ -52,7 +52,7 @@ class SourcePinsTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.env = git_env(self.tmp)
         self.tree = self.tmp / "tree"
-        for rel in ("tests/source-pins.sh", "scripts/fsdk-pin.sh", PINS, JUNCTION):
+        for rel in ("tests/source-pins.sh", "scripts/fsdk-pin.sh", "scripts/stage-fsdk-version.sh", PINS, JUNCTION):
             dest = self.tree / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, dest)

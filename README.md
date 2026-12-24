@@ -307,13 +307,13 @@ checks pass, and reverting one is the rollback. The publish workflow stamps the
 from the FSDK release that the junctioned commit builds on
 (`scripts/fsdk-pin.sh`). A bare ref bump is complete, even when
 fsdk-containers' own FSDK release changes: fsdk-containers keeps
-`include/fsdk-version.yml` gitignored while `oci/printing-runtime-layer.bst`
-lists it in `variables:`, so this repository stages a placeholder at
-`junction-files/fsdk-containers/include/fsdk-version.yml` for BuildStream to
-load the junction. Because `oci/printing-runtime-layer.bst` does not expand
-`%{fsdk-version}`, that value is not part of the shared runtime layer's cache
-key and does not need to be updated unless `oci/printing-runtime-layer.bst`
-starts referencing it.
+`include/fsdk-version.yml` gitignored, and `oci/printing-runtime-layer.bst`
+expands `%{fsdk-version}` into its image labels, so the value is part of the
+shared runtime layer's cache key. `just bst` and `just sbom` therefore
+regenerate the gitignored
+`junction-files/fsdk-containers/include/fsdk-version.yml` from the pinned
+fsdk-containers commit (`scripts/stage-fsdk-version.sh`) before every
+BuildStream call.
 
 The image's first layer is fsdk-containers' shared printing runtime layer
 (`ghcr.io/projectbluefin/printing-runtime-layer`), so a host that runs several
