@@ -291,9 +291,12 @@ expect_stopped_once 'countme, server exiting 7' dbus-daemon avahi-daemon
 
 # --- start after a kill --------------------------------------------------------
 
-# A killed container keeps its D-Bus socket and Avahi PID file. The stand-ins
-# fail on a leftover file as the real daemons can: binding an existing socket
-# path is an error, and Avahi exits when a live process has the recorded PID.
+# A killed container keeps its D-Bus socket and Avahi PID file. The Avahi
+# stand-in fails on a leftover PID file, as the real daemon does when a live
+# process has the recorded PID. The D-Bus stand-in is deliberately stricter than
+# the real daemon, which replaces a stale socket: binding an existing path fails
+# here, so the check proves that the socket was removed before the readiness
+# loop, which a leftover socket would satisfy too soon.
 new_case
 mkdir -p "$case_dir/run/dbus" "$case_dir/run/avahi-daemon"
 make_socket() {
