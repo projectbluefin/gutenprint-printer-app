@@ -75,13 +75,15 @@ listings; parse the listing there instead of inline in a new test.
 `tests/entrypoint-supervisor.sh` runs the launch and supervision tail of
 `files/container-entrypoint.sh` on the host (`just validate` and
 `just verify-entrypoint-validation` run it). It slices the real supervision,
-PAPPL-argument and launch blocks out of the entrypoint by marker, replaces
-`dbus-daemon`, `avahi-daemon` and `gutenprint-printer-app` with stand-ins, and
-checks the forwarded PAPPL options (including the default `server-port=18050`),
-the NOTICE that names the loopback-only web administration, that any child
-exiting stops the others newest first and propagates its status (a clean
-server exit still fails with 1), and that SIGTERM and SIGINT stop every child
-once and exit 143.
+daemon startup, PAPPL-argument and launch blocks out of the entrypoint by
+marker, replaces `dbus-daemon`, `avahi-daemon` and `gutenprint-printer-app`
+with stand-ins, and checks the forwarded PAPPL options (including the default
+`server-port=18050`), the NOTICE that names the loopback-only web
+administration, that any child exiting stops the others newest first and
+propagates its status (a clean server exit still fails with 1), and that
+SIGTERM and SIGINT stop every child once and exit 143. It also runs the
+daemon startup block with the D-Bus socket and Avahi PID file of a killed
+container left behind, and checks that both daemons still start.
 `tests/appliance.sh` covers only `podman stop` exiting 143 and a killed
 `avahi-daemon` failing the container; the stop order, a clean server exit
 failing with 1, SIGINT, the default port and the PAPPL option joining are

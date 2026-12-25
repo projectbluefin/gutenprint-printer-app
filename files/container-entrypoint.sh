@@ -154,6 +154,11 @@ handle_signal() {
 trap handle_signal TERM INT
 trap stop_children EXIT
 
+# A container that was killed still has these files when it is started again.
+# Avahi refuses to start when any live process, itself included, has the PID in
+# its old file, and both files satisfy the readiness checks below too soon.
+rm -f /run/dbus/system_bus_socket /run/avahi-daemon/pid
+
 dbus-daemon --system --nofork --nopidfile &
 children+=("$!")
 for _ in $(seq 1 30); do
