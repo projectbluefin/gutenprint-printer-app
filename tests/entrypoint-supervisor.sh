@@ -11,12 +11,14 @@
 # is a container that leaves daemons behind, hangs on shutdown, reports success
 # after a daemon died, or forwards the wrong options to PAPPL.
 #
-# Three blocks are sliced out of the entrypoint by marker, so the test runs the
+# Four blocks are sliced out of the entrypoint by marker, so the test runs the
 # real code rather than a copy, and fails loudly if a marker disappears:
 #   supervision  children=()                        .. trap stop_children EXIT
+#   daemons      line after supervision             .. line before arguments
 #   arguments    args=(-o "log-file=...")           .. line before the server launch
 #   launch       gutenprint-printer-app ... server & .. end of file
-# dbus-daemon and avahi-daemon are replaced by stand-ins started by the harness,
+# The daemons block runs only in the killed-container check, under a scratch /run.
+# Elsewhere dbus-daemon and avahi-daemon are stand-ins started by the harness,
 # and gutenprint-printer-app by a stub on PATH that records its arguments.
 set -euo pipefail
 
@@ -45,6 +47,10 @@ if ((supervision_end <= supervision_start || arguments_start <= supervision_end 
   exit 1
 fi
 sed -n "${supervision_start},${supervision_end}p" "$entrypoint" >"$work/supervision.sh"
+# ${RUN_DIR} is meant literally: it expands when the slice runs.
+# shellcheck disable=SC2016
+sed -n "$((supervision_end + 1)),$((arguments_start - 1))p" "$entrypoint" \
+  | sed 's#/run/#${RUN_DIR}/#g' >"$work/daemons.sh"
 sed -n "${arguments_start},$((launch_start - 1))p" "$entrypoint" >"$work/arguments.sh"
 sed -n "${launch_start},\$p" "$entrypoint" >"$work/launch.sh"
 
@@ -282,6 +288,37 @@ else
   fail "countme stop order: $(paste -sd, "$case_dir/order"), expected countme,gutenprint-printer-app,avahi-daemon,dbus-daemon"
 fi
 expect_stopped_once 'countme, server exiting 7' dbus-daemon avahi-daemon
+
+# --- start after a kill --------------------------------------------------------
+
+# A killed container keeps its D-Bus socket and Avahi PID file. The stand-ins
+# fail on a leftover file as the real daemons can: binding an existing socket
+# path is an error, and Avahi exits when a live process has the recorded PID.
+new_case
+mkdir -p "$case_dir/run/dbus" "$case_dir/run/avahi-daemon"
+make_socket() {
+  python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"
+}
+export -f make_socket
+make_socket "$case_dir/run/dbus/system_bus_socket"
+printf '%s\n' "$$" >"$case_dir/run/avahi-daemon/pid"
+if RUN_DIR="$case_dir/run" timeout 30 bash -c '
+  set -euo pipefail
+  dbus-daemon() { make_socket "$RUN_DIR/dbus/system_bus_socket"; }
+  avahi-daemon() {
+    [[ ! -e "$RUN_DIR/avahi-daemon/pid" ]] || return 255
+    printf "%s\n" "$BASHPID" >"$RUN_DIR/avahi-daemon/pid"
+  }
+  children=()
+  source "$1"
+  [[ "${#children[@]}" == 2 ]]
+  wait "${children[0]}"
+  wait "${children[1]}"
+' daemons "$work/daemons.sh" 2>"$case_dir/stderr"; then
+  pass 'both daemons start when a killed run left its files behind'
+else
+  fail "leftover runtime files: a daemon did not start: $(cat "$case_dir/stderr")"
+fi
 
 # --- stop on request ----------------------------------------------------------
 
