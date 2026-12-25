@@ -51,6 +51,7 @@ class SourcePinsTestCase(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="source-pins-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.env = git_env(self.tmp)
+        self.env["FSDK_PIN_RETRY_DELAYS"] = ""
         self.tree = self.tmp / "tree"
         for rel in ("tests/source-pins.sh", "scripts/fsdk-pin.sh", "scripts/stage-fsdk-version.sh", PINS, JUNCTION):
             dest = self.tree / rel
