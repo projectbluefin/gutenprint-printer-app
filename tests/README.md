@@ -83,7 +83,9 @@ administration, that any child exiting stops the others newest first and
 propagates its status (a clean server exit still fails with 1), and that
 SIGTERM and SIGINT stop every child once and exit 143. It also runs the
 daemon startup block with the D-Bus socket and Avahi PID file of a killed
-container left behind, and checks that both daemons still start.
+container left behind, and checks that both daemons still start. It also checks
+that the block waits until Avahi answers on the system bus and fails when it
+never does.
 `tests/appliance.sh` covers only `podman stop` exiting 143 and a killed
 `avahi-daemon` failing the container; the stop order, a clean server exit
 failing with 1, SIGINT, the default port and the PAPPL option joining are

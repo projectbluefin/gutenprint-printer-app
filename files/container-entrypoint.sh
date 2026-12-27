@@ -175,6 +175,23 @@ for _ in $(seq 1 30); do
 done
 [[ -f /run/avahi-daemon/pid ]]
 
+# The PID file appears before Avahi answers on the system bus. PAPPL registers
+# DNS-SD once at startup and never retries, so wait for a real reply.
+avahi_ready=0
+for _ in $(seq 1 30); do
+  if DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
+    dbus-send --system --print-reply --dest=org.freedesktop.Avahi / \
+      org.freedesktop.Avahi.Server.GetAPIVersion >/dev/null 2>&1; then
+    avahi_ready=1
+    break
+  fi
+  sleep 0.1
+done
+if ((!avahi_ready)); then
+  printf 'Avahi did not answer on the system bus; DNS-SD advertisements would be missing\n' >&2
+  exit 1
+fi
+
 args=(-o "log-file=$state_dir/gutenprint-printer-app.log")
 args+=(-o "server-port=${PORT:-18050}")
 if ((${#server_options[@]} > 0)); then
