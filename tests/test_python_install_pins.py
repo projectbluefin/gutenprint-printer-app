@@ -6,6 +6,9 @@ new installer forms should extend this gate and its fixtures together.
 
 A VCS requirement counts as pinned only at a full 40-hex commit (git+URL@sha),
 which is immutable; branch and tag refs move and are rejected like a bare name.
+The commit does not pin what the package asks pip to build or run it with, so
+an install with a git+ requirement, direct or through a requirements file, also
+needs --no-build-isolation and --no-deps.
 """
 
 from __future__ import annotations
@@ -26,9 +29,11 @@ INSTALL = re.compile(
     r"(?:pip3?|python(?:3(?:\.\d+)?)?\s+-m\s+pip)\s+"
     r"(?:(?:--disable-pip-version-check|--no-input)\s+)*install\s+"
 )
+VCS_FLAGS = {"--no-build-isolation", "--no-deps"}
 FLAGS = {"-q", "--quiet", "-U", "--upgrade", "--user", "--no-deps",
          "--no-cache-dir", "--require-hashes", "--break-system-packages",
-         "--disable-pip-version-check", "--no-input", "--only-binary=:all:"}
+         "--disable-pip-version-check", "--no-input", "--only-binary=:all:",
+         "--no-build-isolation"}
 
 
 def logical_lines(text):
@@ -54,7 +59,7 @@ def pinned(requirement):
     return bool(PIN.fullmatch(requirement) or VCS_PIN.fullmatch(requirement))
 
 
-def requirement_errors(root, name, seen=()):
+def requirement_errors(root, name, seen=(), vcs=None):
     path = (root / name).resolve()
     if not path.is_relative_to(root.resolve()):
         return [f"requirements file outside repository: {name}"]
@@ -71,10 +76,12 @@ def requirement_errors(root, name, seen=()):
             continue
         if entry.startswith(("-r ", "--requirement ", "--requirement=")):
             nested = entry.replace("=", " ", 1).split(maxsplit=1)[1]
-            errors += requirement_errors(root, str(path.parent / nested), (*seen, path))
+            errors += requirement_errors(root, str(path.parent / nested), (*seen, path), vcs)
             continue
         # Hashes and environment markers do not change an exact version pin.
         package = entry.split(";", 1)[0].split(" --hash=", 1)[0].strip()
+        if vcs is not None and package.startswith("git+"):
+            vcs.append(package)
         if not pinned(package):
             errors.append(f"{name}:{line}: requirement must use an exact == version: {entry}")
     return errors
@@ -91,6 +98,7 @@ def install_errors(root, text, source):
             except ValueError as error:
                 errors.append(f"{source}:{line}: cannot inspect pip install: {error}")
                 continue
+            flags, vcs = set(), []
             i = 0
             while i < len(args):
                 arg = args[i]
@@ -107,6 +115,7 @@ def install_errors(root, text, source):
                 if arg[0] in ";&|":
                     break
                 if arg in FLAGS:
+                    flags.add(arg)
                     continue
                 name = None
                 if arg in ("-r", "--requirement"):
@@ -120,9 +129,17 @@ def install_errors(root, text, source):
                 elif arg.startswith("-r"):
                     name = arg[2:]
                 if name is not None:
-                    errors += [f"{source}:{line}: {error}" for error in requirement_errors(root, name)]
-                elif not pinned(arg):
+                    errors += [f"{source}:{line}: {error}"
+                               for error in requirement_errors(root, name, vcs=vcs)]
+                    continue
+                if arg.startswith("git+"):
+                    vcs.append(arg)
+                if not pinned(arg):
                     errors.append(f"{source}:{line}: pip argument must use an exact == version: {arg}")
+            # Flags may follow the requirement, so decide once all args are read.
+            if vcs and not VCS_FLAGS <= flags:
+                errors.append(f"{source}:{line}: VCS install needs --no-build-isolation and --no-deps: "
+                              + " ".join(vcs))
     return errors
 
 
@@ -168,6 +185,9 @@ class PythonInstallPinTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "requirements.txt").write_text("# helpers\npyyaml==6.0.3\njsonschema==4.26.0\n")
+            vcs = "git+https://example.com/pkg.git@" + "0" * 40
+            (root / "vcs.txt").write_text(vcs + "\n")
+            (root / "nested-vcs.txt").write_text("-r vcs.txt\n")
             for command in (
                 "pip install pyyaml==6.0.3 jsonschema==4.26.0",
                 "pip install --require-hashes --only-binary=:all: -r requirements.txt",
@@ -176,7 +196,10 @@ class PythonInstallPinTests(unittest.TestCase):
                 "pip install --requirement=requirements.txt",
                 "pip install -rrequirements.txt",
                 "pip install pyyaml==6.0.3 2>/dev/null || true",
-                "pip install --quiet git+https://example.com/pkg.git@" + "0" * 40,
+                "pip install --quiet --no-build-isolation --no-deps " + vcs,
+                f"pip install {vcs} --no-deps --no-build-isolation",
+                "pip install --no-build-isolation --no-deps -r vcs.txt",
+                "pip install -r nested-vcs.txt --no-build-isolation --no-deps",
                 "# pip install unpinned",
                 "echo 'pip install unpinned'",
             ):
@@ -194,6 +217,13 @@ class PythonInstallPinTests(unittest.TestCase):
                 "pip install git+https://example.com/pkg@" + "0" * 7,
                 "pip install git+https://example.com/pkg@" + "0" * 40 + "@main",
                 "pip install ${PACKAGE}", "pip install pyyaml===6.0.3",
+                "pip install --quiet " + vcs,
+                "pip install --no-deps " + vcs,
+                "pip install --no-build-isolation " + vcs,
+                "pip install -r vcs.txt",
+                "pip install --no-deps -r nested-vcs.txt",
+                "pip install --requirement=vcs.txt --no-build-isolation",
+                f"pip install {vcs} && pip install --no-build-isolation --no-deps pyyaml==6.0.3",
             ):
                 with self.subTest(command=command):
                     self.assertTrue(install_errors(root, command, "fixture"))

@@ -131,6 +131,9 @@ verify-service-advertisements:
 # buildstream-sbom runs bst with no --config option, so the CI config is
 # mounted as the container's default BuildStream user config. That is how
 # the SBOM step gets the GitHub mirror for the gnome-build-meta junction.
+# The commit pins only buildstream-sbom itself. --no-build-isolation and
+# --no-deps make pip use the packages already in the pinned bst2 image,
+# instead of downloading the newest helper packages into the publish job.
 sbom:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -148,7 +151,7 @@ sbom:
         -e GIT_SHA="$git_sha" \
         "{{ bst2_image }}" \
         bash -c '
-          pip install --quiet git+https://gitlab.com/BuildStream/buildstream-sbom.git@0706fec3bedf6f73bd9d2fed32c2aed585feef8d
+          pip install --quiet --no-build-isolation --no-deps git+https://gitlab.com/BuildStream/buildstream-sbom.git@0706fec3bedf6f73bd9d2fed32c2aed585feef8d
           buildstream-sbom oci/gutenprint-printer-app.bst \
               --spdx-name gutenprint-printer-app \
               --spdx-namespace "https://github.com/projectbluefin/gutenprint-printer-app/sbom/${GIT_SHA}" \
