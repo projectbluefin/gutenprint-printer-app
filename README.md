@@ -676,18 +676,20 @@ installed.
 
 You also need Ghostscript to print PDF or PostScript jobs.
 
-For access to the test page `testpage.ps` use the TESTPAGE_DIR
-environment variable:
+The test page is a file named `testpage.pdf`. Generate it from this
+project's `testpage.ps` with Ghostscript, then set the TESTPAGE_DIR
+environment variable to the directory that holds it:
 
 ```
+gs -q -dSAFER -dBATCH -dNOPAUSE -dFIXEDMEDIA -sPAPERSIZE=letter -sDEVICE=pdfwrite -sOutputFile=testpage.pdf testpage.ps
 TESTPAGE_DIR=`pwd` PPD_PATHS=/path/to/my/ppds:/my/second/place ./gutenprint-printer-app server
 ```
 
-or for your own creation of a test page (PostScript, PDF, PNG, JPEG,
-Apple Raster, PWG Raster):
+To print your own test page, name it `testpage.pdf` and set TESTPAGE_DIR
+to the directory that holds it:
 
 ```
-TESTPAGE=/path/to/my/testpage/my_testpage.ps PPD_PATHS=/path/to/my/ppds:/my/second/place ./gutenprint-printer-app server
+TESTPAGE_DIR=/path/to/my/testpage PPD_PATHS=/path/to/my/ppds:/my/second/place ./gutenprint-printer-app server
 ```
 
 The test page shipped in the OCI image is the PDF that the application
