@@ -189,9 +189,10 @@ print_with_sink() {
     [[ -s "$out_file" ]] && { received=1; break; }
     sleep 0.5
   done
+  # Check before waiting: a sink nothing connected to never exits.
+  [[ "$received" -eq 1 ]] || fail "no socket output captured for $out_file"
   wait "$SINK_PID" 2>/dev/null || true
   SINK_PID=""
-  [[ "$received" -eq 1 ]] || fail "no socket output captured for $out_file"
 }
 
 # Baseline job: printer currently has opt_name=opt_alt (set above). Reset to

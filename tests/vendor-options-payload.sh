@@ -199,9 +199,10 @@ print_with_sink() {
     [[ -s "$out_file" ]] && { received=1; break; }
     sleep 0.5
   done
+  # Check before waiting: a sink nothing connected to never exits.
+  [[ "$received" -eq 1 ]] || { dump_diagnostics; fail "no socket output captured for option setting '$option_setting'"; }
   wait "$SINK_PID" 2>/dev/null || true
   SINK_PID=""
-  [[ "$received" -eq 1 ]] || { dump_diagnostics; fail "no socket output captured for option setting '$option_setting'"; }
   wait_for_idle_queue
   local jobs
   jobs="$(podman exec "$NAME" gutenprint-printer-app -u "$PRINTER_URI" jobs)"

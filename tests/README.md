@@ -72,6 +72,11 @@ whose description is exactly the model followed by ` (en)`, or exits 1 with
 the listing on stderr. `test_expert_driver.py` covers it with hand-built
 listings; parse the listing there instead of inline in a new test.
 
+`test_print_with_sink.py` runs the `print_with_sink` function of
+`vendor-options-payload.sh` and `device-settings-web-admin.sh` with stand-ins
+for the image and a socket sink that nothing connects to. Both must fail with
+"no socket output captured" instead of waiting for the sink forever.
+
 `tests/entrypoint-supervisor.sh` runs the launch and supervision tail of
 `files/container-entrypoint.sh` on the host (`just validate` and
 `just verify-entrypoint-validation` run it). It slices the real supervision,
