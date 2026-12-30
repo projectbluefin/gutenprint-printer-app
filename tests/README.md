@@ -72,6 +72,12 @@ whose description is exactly the model followed by ` (en)`, or exits 1 with
 the listing on stderr. `test_expert_driver.py` covers it with hand-built
 listings; parse the listing there instead of inline in a new test.
 
+`test_publish_stable_guard.py` runs the "Tag the verified image" script from
+`.github/workflows/registry-actions.yml` in a throwaway git history, with
+stand-ins for `skopeo` and `oras`. The script must refuse to move any tag when
+the published commit does not descend from the one `:stable` carries, or when
+`:stable` cannot be read, and must still allow the first publication.
+
 `test_print_with_sink.py` runs the `print_with_sink` function of
 `vendor-options-payload.sh` and `device-settings-web-admin.sh` with stand-ins
 for the image and a socket sink that nothing connects to. Both must fail with
