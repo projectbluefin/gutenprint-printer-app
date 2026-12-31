@@ -250,6 +250,41 @@ jobs:
             printf 'Could not prove %s:%s is absent: %s\n' "$image" "$tag" "$probe" >&2
             exit 1
           fi
+          # GHCR can answer "manifest unknown" for a moment after a push.
+          # Retry only that answer; every other error still fails at once.
+          inspect_after_push() {
+            local attempt errors
+            errors="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if skopeo inspect --authfile "$authfile" "$@" 2> "$errors"; then
+                return 0
+              fi
+              cat "$errors" >&2
+              grep -qi 'manifest unknown' "$errors" || return 1
+              if [[ "$attempt" -lt 4 ]]; then
+                sleep $((attempt * 5))
+              fi
+            done
+            return 1
+          }
+          # GHCR can also answer "blob unknown" for a layer it has just received,
+          # and then refuses the manifest. Pushing the same digest again is
+          # safe. Retry only that answer; every other error fails at once.
+          push_image() {
+            local attempt errors
+            errors="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if skopeo copy --preserve-digests --authfile "$authfile" "$@" 2> "$errors"; then
+                return 0
+              fi
+              cat "$errors" >&2
+              grep -qi 'blob unknown' "$errors" || return 1
+              if [[ "$attempt" -lt 4 ]]; then
+                sleep $((attempt * 5))
+              fi
+            done
+            return 1
+          }
           sources=()
           for arch in amd64 arm64; do
             name="$([[ "$arch" == amd64 ]] && echo x86_64 || echo aarch64)"
@@ -261,11 +296,11 @@ jobs:
             digest="$(jq -r '.manifests[0].digest' <<< "$layout")"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             # Push the layout as built so layer 0 keeps the shared digest.
-            skopeo copy --preserve-digests --authfile "$authfile" "oci:layout-${name}:build" "docker://${image}@${digest}"
+            push_image "oci:layout-${name}:build" "docker://${image}@${digest}"
             source="${image}@${digest}"
-            actual="$(skopeo inspect --no-tags --authfile "$authfile" "docker://${source}" | jq -r .Architecture)"
+            actual="$(inspect_after_push --no-tags "docker://${source}" | jq -r .Architecture)"
             [[ "$actual" == "$arch" ]]
-            config="$(skopeo inspect --config --authfile "$authfile" "docker://${source}")"
+            config="$(inspect_after_push --config "docker://${source}")"
             jq -e \
               --arg arch "$arch" --arg version "$VERSION" --arg revision "$REVISION" \
               --arg created "$CREATED" --arg gutenprint "$GUTENPRINT_REF" \
@@ -300,7 +335,7 @@ jobs:
             "${sources[@]}" > index.json
           digest="sha256:$(sha256sum index.json | cut -d' ' -f1)"
           oras manifest push --media-type application/vnd.oci.image.index.v1+json "${image}@${digest}" index.json
-          [[ "$(skopeo inspect --raw --authfile "$authfile" "docker://${image}@${digest}" | sha256sum | cut -d' ' -f1)" == "${digest#sha256:}" ]]
+          [[ "$(inspect_after_push --raw "docker://${image}@${digest}" | sha256sum | cut -d' ' -f1)" == "${digest#sha256:}" ]]
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Sign index and architecture manifests and attach signed SPDX SBOM

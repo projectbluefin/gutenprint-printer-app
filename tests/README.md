@@ -78,6 +78,11 @@ stand-ins for `skopeo` and `oras`. The script must refuse to move any tag when
 the published commit does not descend from the one `:stable` carries, or when
 `:stable` cannot be read, and must still allow the first publication.
 
+`test_publish_registry_retry.py` runs the push and read-back helpers of the same
+workflow with a stand-in for `skopeo`. They must try again only when the registry
+does not know a fresh upload yet, give up after four attempts, and fail at once
+on any other error.
+
 `test_print_with_sink.py` runs the `print_with_sink` function of
 `vendor-options-payload.sh` and `device-settings-web-admin.sh` with stand-ins
 for the image and a socket sink that nothing connects to. Both must fail with
