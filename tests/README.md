@@ -76,7 +76,8 @@ listings; parse the listing there instead of inline in a new test.
 `.github/workflows/registry-actions.yml` in a throwaway git history, with
 stand-ins for `skopeo` and `oras`. The script must refuse to move any tag when
 the published commit does not descend from the one `:stable` carries, or when
-`:stable` cannot be read, and must still allow the first publication.
+`:stable` cannot be read, and must still allow the first publication. It must
+set `:sha-<commit>` last, so an interrupted run can be run again.
 
 `test_publish_registry_retry.py` runs the push and read-back helpers of the same
 workflow with a stand-in for `skopeo`. They must try again only when the registry

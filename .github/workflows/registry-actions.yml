@@ -432,5 +432,8 @@ jobs:
           fi
           oras tag "${IMAGE}@${X86_64_DIGEST}" "${VERSION}-x86_64"
           oras tag "${IMAGE}@${AARCH64_DIGEST}" "${VERSION}-aarch64"
-          oras tag "${IMAGE}@${DIGEST}" "sha-${REVISION}" "${VERSION}" stable
+          oras tag "${IMAGE}@${DIGEST}" "${VERSION}" stable
           [[ "$(skopeo inspect --raw "docker://${IMAGE}:${VERSION}" | sha256sum | cut -d' ' -f1)" == "${DIGEST#sha256:}" ]]
+          # sha-<commit> goes last: once it exists this commit cannot be published
+          # again, so a run that stops earlier can still be re-run.
+          oras tag "${IMAGE}@${DIGEST}" "sha-${REVISION}"
