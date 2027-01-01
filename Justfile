@@ -165,11 +165,18 @@ sbom:
             echo "buildstream-sbom installation failed after 3 attempts" >&2
             exit 1
           fi
-          buildstream-sbom oci/gutenprint-printer-app.bst \
-              --spdx-name gutenprint-printer-app \
-              --spdx-namespace "https://github.com/projectbluefin/gutenprint-printer-app/sbom/${GIT_SHA}" \
-              --spdx-creator "Tool: buildstream-sbom" \
-              --spdx-creator "Organization: projectbluefin" \
-              --deps all \
-              --output /src/gutenprint-printer-app.spdx.json
+          # Loading the build graph can fetch junctions. Reuse the mounted
+          # cache across attempts and give the download server time to recover.
+          for attempt in 1 2 3; do
+            buildstream-sbom oci/gutenprint-printer-app.bst \
+                --spdx-name gutenprint-printer-app \
+                --spdx-namespace "https://github.com/projectbluefin/gutenprint-printer-app/sbom/${GIT_SHA}" \
+                --spdx-creator "Tool: buildstream-sbom" \
+                --spdx-creator "Organization: projectbluefin" \
+                --deps all \
+                --output /src/gutenprint-printer-app.spdx.json && break
+            echo "SBOM generation failed (attempt ${attempt}/3)" >&2
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
         '

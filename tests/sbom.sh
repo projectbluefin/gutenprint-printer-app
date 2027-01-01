@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Host-only test for `just sbom`: a transient pip download failure is retried
-# up to 3 times with a short pause, and a persistent failure still fails the
-# recipe before invoking buildstream-sbom.
+# Host-only test for independent retries during installation and generation.
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -69,6 +67,10 @@ set -euo pipefail
 printf 'buildstream-sbom %s\n' "$*" >> "$LOG"
 count=$(( $(< "$SBOM_COUNT") + 1 ))
 echo "$count" > "$SBOM_COUNT"
+if [[ "$count" -le "${FAIL_SBOM:-0}" ]]; then
+  echo 'ERROR: failed to download build definitions' >&2
+  exit 1
+fi
 exit 0
 EOF
 
@@ -87,7 +89,7 @@ run_sbom() {
   rc=0
   (
     cd "$tmp/project"
-    HOME="$tmp/home" PATH="$tmp/bin:$PATH" FAIL_PIP="$1" just sbom \
+    HOME="$tmp/home" PATH="$tmp/bin:$PATH" FAIL_PIP="$1" FAIL_SBOM="${2:-0}" just sbom \
       > "$tmp/out" 2> "$tmp/err"
   ) || rc=$?
   pip_calls="$(< "$PIP_COUNT")"
@@ -126,5 +128,15 @@ expect 'two transient failures' 0 3 1 '5 5'
 run_sbom 99
 expect 'persistent failure' 1 3 0 '5 5'
 grep -q 'buildstream-sbom installation failed after 3 attempts' "$tmp/err"
+
+run_sbom 0 1
+expect 'one failed generation' 0 1 2 '30'
+
+run_sbom 0 2
+expect 'two failed generations' 0 1 3 '30 60'
+
+run_sbom 0 99
+expect 'persistent generation failure' 1 1 3 '30 60'
+grep -q 'SBOM generation failed (attempt 3/3)' "$tmp/err"
 
 echo 'sbom retry OK'
