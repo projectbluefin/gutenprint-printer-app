@@ -1,7 +1,8 @@
-"""Every cosign install step must name the cosign version it installs.
+"""Every cosign install step must name an exact cosign release.
 
 Without `cosign-release`, sigstore/cosign-installer installs its own default,
 which can be older than the newest cosign release and keep known flaws.
+The version itself is not fixed here, so Renovate can update each step.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "v3.1.7"
+EXACT_RELEASE = r"^v\d+\.\d+\.\d+$"
 
 
 def install_steps():
@@ -29,12 +30,13 @@ def install_steps():
 
 
 class CosignVersionTests(unittest.TestCase):
-    def test_every_install_step_names_the_version(self):
+    def test_every_install_step_names_an_exact_release(self):
         steps = list(install_steps())
         self.assertTrue(steps, "no cosign install step found")
         for path, step in steps:
             with self.subTest(file=str(path), step=step.get("name")):
-                self.assertEqual(step.get("with", {}).get("cosign-release"), VERSION)
+                release = step.get("with", {}).get("cosign-release", "")
+                self.assertRegex(release, EXACT_RELEASE)
 
 
 if __name__ == "__main__":
